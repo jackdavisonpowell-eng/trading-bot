@@ -1,0 +1,10 @@
+[Unit]
+Description=TradingAgents paper portfolio: ratings -> pretend $10,000 vs SPY, written to /srv/trading/portfolio.json (2026-12-11)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/trading
+ExecStart=/bin/sh -c 'exec /opt/tradingagents/.venv/bin/python /srv/trading/portfolio.py >> /srv/trading/portfolio.log 2>&1'
+Nice=10

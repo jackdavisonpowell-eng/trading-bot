@@ -1,0 +1,10 @@
+[Unit]
+Description=Paper portfolio update after each market close (and after the 4:30 AM nightly calls)
+
+[Timer]
+OnCalendar=Mon..Fri 16:20 America/New_York
+OnCalendar=Tue..Sat 06:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

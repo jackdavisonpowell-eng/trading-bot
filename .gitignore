@@ -4,3 +4,6 @@ memory/
 *.log
 env.bak-*
 __pycache__/
+portfolio.json
+portfolio.json.tmp
+portfolio.log
