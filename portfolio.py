@@ -44,6 +44,10 @@ def main() -> None:
     first = date.fromisoformat(min(firsts))
     px = yf.download(watch + ["SPY"], start=(first + timedelta(days=1)).isoformat(), auto_adjust=True,
                      progress=False, group_by="ticker")
+    px = px.dropna(how="all").ffill()            # a stock with no print yet today keeps its last known price
+    for t in watch + ["SPY"]:
+        px[(t, "Open")] = px[(t, "Open")].fillna(px[(t, "Close")])
+    px = px.dropna()                             # a day some stock has never had a price is left out
     days = [d.date() for d in px.index]
     if not days:
         print("no trading day after the first call yet")
@@ -76,7 +80,7 @@ def main() -> None:
            "cash": round(cash, 2), "rules": "Buy 100%, Overweight 75%, Hold 50%, Underweight 25%, Sell 0% of an "
                                              "even slot per stock; traded at the next open"}
     tmp = HOME / "portfolio.json.tmp"
-    tmp.write_text(json.dumps(out, indent=1))
+    tmp.write_text(json.dumps(out, indent=1, allow_nan=False))
     tmp.replace(HOME / "portfolio.json")
     r = rows[-1]
     print(f"{r['date']}: bot ${r['value']:,.2f} vs SPY ${r['spy']:,.2f} ({len(rows)} trading days)")
