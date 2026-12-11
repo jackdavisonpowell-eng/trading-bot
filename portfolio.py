@@ -42,12 +42,13 @@ def main() -> None:
         print("no calls yet")
         return
     first = date.fromisoformat(min(firsts))
-    px = yf.download(watch + ["SPY"], start=(first + timedelta(days=1)).isoformat(), auto_adjust=True,
+    px = yf.download(watch + ["SPY"], start=(first - timedelta(days=10)).isoformat(), auto_adjust=True,
                      progress=False, group_by="ticker")
     px = px.dropna(how="all").ffill()            # a stock with no print yet today keeps its last known price
     for t in watch + ["SPY"]:
         px[(t, "Open")] = px[(t, "Open")].fillna(px[(t, "Close")])
     px = px.dropna()                             # a day some stock has never had a price is left out
+    px = px[[d.date() > first for d in px.index]]   # the earlier days were only there to carry prices forward
     days = [d.date() for d in px.index]
     if not days:
         print("no trading day after the first call yet")
