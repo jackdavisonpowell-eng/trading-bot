@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import httpx
 from tradingagents.default_config import DEFAULT_CONFIG
 from tradingagents.graph.trading_graph import TradingAgentsGraph
 from tradingagents.llm_clients import openai_client
@@ -30,12 +31,37 @@ RETRY_WAIT_S = 180  # farm-whisper takes pascal's Qwen down 3-5 min at a time
 SIGN = {"buy": 1, "overweight": 1, "hold": 0, "underweight": -1, "sell": -1}
 
 HEADERS = {"X-Autogod-Class": "agent", "X-Autogod-Priority": "low"}
+POOL_STATUS = "http://127.0.0.1:11540/pool/status"
+FARM_WAIT_MAX_S = 1800
 _orig_init = openai_client.LocalCompatibleChatOpenAI.__init__
+
+
+def farm_holds_pascal() -> list[str]:
+    """pascal cards the farm is draining/holding. The pool lets a seated chat keep going through a drain, so without
+    this the bot keeps pascal busy and farm-whisper waits the pool's full 5 min drain cap every job."""
+    with urllib.request.urlopen(POOL_STATUS, timeout=10) as r:
+        cards = json.load(r)["cards"]
+    return [c["name"] for c in cards if c["box"] == "pascal"
+            and (c["draining"] or c["drained"] or c["lease"] or c["handoff"])]
+
+
+def _yield_to_farm(request):
+    waited = 0
+    while busy := farm_holds_pascal():
+        if waited == 0:
+            log(f"farm holds {','.join(busy)}: waiting")
+        if waited >= FARM_WAIT_MAX_S:
+            raise RuntimeError(f"pascal held for the farm over {FARM_WAIT_MAX_S // 60} min")
+        time.sleep(15)
+        waited += 15
+    if waited:
+        log(f"farm let go after {waited} s, going on")
 
 
 def _init_with_pool_headers(self, **kw):
     # the pool reads class/priority/session from headers; low priority = any human turn cuts ahead
     kw["default_headers"] = {**(kw.get("default_headers") or {}), **HEADERS}
+    kw["http_client"] = httpx.Client(event_hooks={"request": [_yield_to_farm]}, timeout=httpx.Timeout(900, connect=10))
     _orig_init(self, **kw)
 
 
