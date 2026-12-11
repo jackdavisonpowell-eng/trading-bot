@@ -66,6 +66,16 @@ def _init_with_pool_headers(self, **kw):
 
 
 openai_client.LocalCompatibleChatOpenAI.__init__ = _init_with_pool_headers
+_orig_wso = openai_client.LocalCompatibleChatOpenAI.with_structured_output
+
+
+def _wso_json_schema(self, schema, *, method=None, **kw):
+    # the default binds the schema as an optional tool; Qwen answers in prose instead and every structured step
+    # fell back to free text. json_schema makes llama.cpp enforce the shape (tested 2026-12-11: all 3 schemas parse)
+    return _orig_wso(self, schema, method=method or "json_schema", **kw)
+
+
+openai_client.LocalCompatibleChatOpenAI.with_structured_output = _wso_json_schema
 
 
 def log(msg):
@@ -100,7 +110,7 @@ def pct(s: str | None) -> float | None:
 
 
 def scoreboard(mem: TradingMemoryLog) -> str:
-    settled = [e for e in mem.load_entries() if not e["pending"]]
+    settled = [e for e in mem.load_entries() if not e["pending"] and e["ticker"] != "SPY"]  # SPY vs SPY is noise
     if not settled:
         return "Score: nothing settled yet (calls settle after 5 trading days)."
     total, right, counted = 0.0, 0, 0

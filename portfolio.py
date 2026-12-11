@@ -6,6 +6,8 @@ The bot only rates stocks; this turns its ratings into a pretend $10,000 portfol
       Buy 100%, Overweight 75%, Hold 50%, Underweight 25%, Sell 0%.
   - A new call is traded at the next market open after its date (the bot rates a day after that day's close).
   - Next to it: the same $10,000 put in SPY on the first trading day, and held.
+  - And the fair test ("hold"): each slot fully in its stock from the bot's first call on it, never traded.
+    Bot above hold = the ratings' timing helped; hold above SPY = it's just the stock picks.
 Nothing here places a trade. Prices from Yahoo (yfinance), daily.
 
 Usage: portfolio.py   (writes /srv/trading/portfolio.json; the farm dash reads it for the rack screen)
@@ -58,6 +60,7 @@ def main() -> None:
     cash = START_CASH
     spy_shares = START_CASH / float(px["SPY"]["Open"].iloc[0])
     rows, held = [], {t: "none" for t in watch}
+    hold_shares, hold_cash = {t: 0.0 for t in watch}, START_CASH
     for i, d in enumerate(days):
         # trade at today's open on every call dated before today that isn't in effect yet
         for t in watch:
@@ -70,10 +73,14 @@ def main() -> None:
                 # a slot's own money: what it holds plus its share of cash it never invested
                 cash += value_now - target
                 shares[t] = target / o
+                if held[t] == "none":
+                    hold_shares[t] = slot / o
+                    hold_cash -= slot
                 held[t] = want
         close = {t: float(px[t]["Close"].iloc[i]) for t in watch}
         value = cash + sum(shares[t] * close[t] for t in watch)
-        rows.append({"date": d.isoformat(), "value": round(value, 2),
+        hold = hold_cash + sum(hold_shares[t] * close[t] for t in watch)
+        rows.append({"date": d.isoformat(), "value": round(value, 2), "hold": round(hold, 2),
                      "spy": round(spy_shares * float(px["SPY"]["Close"].iloc[i]), 2)})
     last = {t: float(px[t]["Close"].iloc[-1]) for t in watch}
     out = {"start_cash": START_CASH, "first_call": first.isoformat(), "rows": rows,
@@ -84,7 +91,8 @@ def main() -> None:
     tmp.write_text(json.dumps(out, indent=1, allow_nan=False))
     tmp.replace(HOME / "portfolio.json")
     r = rows[-1]
-    print(f"{r['date']}: bot ${r['value']:,.2f} vs SPY ${r['spy']:,.2f} ({len(rows)} trading days)")
+    print(f"{r['date']}: bot ${r['value']:,.2f} vs hold ${r['hold']:,.2f} vs SPY ${r['spy']:,.2f} "
+          f"({len(rows)} trading days)")
 
 
 if __name__ == "__main__":
