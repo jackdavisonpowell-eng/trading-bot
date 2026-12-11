@@ -1,0 +1,11 @@
+[Unit]
+Description=TradingAgents nightly paper run (watchlist via AUTOGOD pool -> pascal, Telegram score) 2026-12-11
+After=network-online.target autogod-pool.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/trading
+EnvironmentFile=/srv/trading/env
+ExecStart=/bin/sh -c 'exec /opt/tradingagents/.venv/bin/python /srv/trading/nightly.py >> /srv/trading/nightly.log 2>&1'
+Nice=10

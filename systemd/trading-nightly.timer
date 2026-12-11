@@ -1,0 +1,9 @@
+[Unit]
+Description=TradingAgents nightly paper run, 4:30 AM Tue-Sat (scores the previous weekday's close)
+
+[Timer]
+OnCalendar=Tue..Sat 04:30 America/New_York
+Persistent=false
+
+[Install]
+WantedBy=timers.target

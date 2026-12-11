@@ -1,0 +1,6 @@
+cache/
+logs/
+memory/
+*.log
+env.bak-*
+__pycache__/
