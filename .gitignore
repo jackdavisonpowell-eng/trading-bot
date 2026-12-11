@@ -7,3 +7,5 @@ __pycache__/
 portfolio.json
 portfolio.json.tmp
 portfolio.log
+backtest/
+backfill.log

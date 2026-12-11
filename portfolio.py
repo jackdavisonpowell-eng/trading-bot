@@ -10,7 +10,8 @@ The bot only rates stocks; this turns its ratings into a pretend $10,000 portfol
     Bot above hold = the ratings' timing helped; hold above SPY = it's just the stock picks.
 Nothing here places a trade. Prices from Yahoo (yfinance), daily.
 
-Usage: portfolio.py   (writes /srv/trading/portfolio.json; the farm dash reads it for the rack screen)
+Usage: portfolio.py              (writes /srv/trading/portfolio.json; the farm dash reads it for the rack screen)
+       portfolio.py --backtest   (the backfilled calls in backtest/ -> backtest/portfolio.json)
 """
 import json
 import re
@@ -19,7 +20,10 @@ from pathlib import Path
 
 import yfinance as yf
 
+import sys
+
 HOME = Path("/srv/trading")
+SRC = HOME / "backtest" if "--backtest" in sys.argv else HOME
 START_CASH = 10_000.0
 INVESTED = {"buy": 1.0, "overweight": 0.75, "hold": 0.5, "underweight": 0.25, "sell": 0.0}
 CALL = re.compile(r"^\[(\d{4}-\d\d-\d\d) \| ([^|\]]+) \| ([^|\]]+) \| [^\]]+\]", re.M)
@@ -28,7 +32,7 @@ CALL = re.compile(r"^\[(\d{4}-\d\d-\d\d) \| ([^|\]]+) \| ([^|\]]+) \| [^\]]+\]",
 def calls() -> dict[str, list[tuple[str, str]]]:
     """ticker -> [(date, rating)] oldest first, from the bot's memory log."""
     out: dict[str, list[tuple[str, str]]] = {}
-    for f in sorted((HOME / "memory").glob("*.md")):
+    for f in sorted((SRC / "memory" if SRC == HOME else SRC).glob("*.md")):
         for m in CALL.finditer(f.read_text()):
             out.setdefault(m[2].strip(), []).append((m[1], m[3].strip().lower()))
     for v in out.values():
@@ -87,9 +91,9 @@ def main() -> None:
            "positions": [{"ticker": t, "rating": held[t], "value": round(shares[t] * last[t], 2)} for t in watch],
            "cash": round(cash, 2), "rules": "Buy 100%, Overweight 75%, Hold 50%, Underweight 25%, Sell 0% of an "
                                              "even slot per stock; traded at the next open"}
-    tmp = HOME / "portfolio.json.tmp"
+    tmp = SRC / "portfolio.json.tmp"
     tmp.write_text(json.dumps(out, indent=1, allow_nan=False))
-    tmp.replace(HOME / "portfolio.json")
+    tmp.replace(SRC / "portfolio.json")
     r = rows[-1]
     print(f"{r['date']}: bot ${r['value']:,.2f} vs hold ${r['hold']:,.2f} vs SPY ${r['spy']:,.2f} "
           f"({len(rows)} trading days)")
