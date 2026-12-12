@@ -9,3 +9,5 @@ portfolio.json.tmp
 portfolio.log
 backtest/
 backfill.log
+env
+backtest.nofred-*/
